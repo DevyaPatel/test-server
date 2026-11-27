@@ -5,6 +5,7 @@ Ads Manager draft and only take effect once published (`publish`).
 """
 
 import json
+import os
 from typing import Literal
 
 from .mcp_client import MetaError, MetaMCP
@@ -125,15 +126,28 @@ async def create_ad(mcp: MetaMCP, account: str, b: AdCreate) -> dict:
     creative_id = b.creative_id
     if not creative_id:
         c = b.creative
-        if not (c.image_hash or c.image_url):
-            raise MetaError(422, "creative needs image_hash or image_url.")
+        is_video = bool(c.video_url or c.video_id)
+        if not is_video and not (c.image_hash or c.image_url):
+            raise MetaError(422, "creative needs image_hash or image_url (image ad), "
+                                 "or video_url / video_id (video ad).")
+        if is_video:
+            video_id = c.video_id or await upload_video(mcp, account, c.video_url, b.name)
+            out["video"] = {"video_id": video_id, "uploaded": not c.video_id}
+            await wait_for_video(mcp, account, video_id)
+            # Meta builds object_story_spec.video_data from these; the cover image goes in
+            # image_url (or image_hash) next to video_id.
+            media = {"video_id": video_id,
+                     "image_url": c.thumbnail_url or None,
+                     "image_hash": None if c.thumbnail_url else (c.image_hash or None)}
+        else:
+            media = {"image_hash": c.image_hash or None,
+                     "image_url": None if c.image_hash else c.image_url}
         cresp = await mcp.call("ads_create_creative", {
             **_common(account, CREATE_JOB),
             "name": b.name,
             "page_id": c.page_id,
             "instagram_user_id": c.instagram_user_id,
-            "image_hash": c.image_hash or None,
-            "image_url": None if c.image_hash else c.image_url,
+            **media,
             "link_url": c.link_url,
             "message": c.message,
             "headline": c.headline,
@@ -347,3 +361,107 @@ async def ad_creative(mcp: MetaMCP, account: str, ad_id: str) -> dict:
         "video_source_url": next((u for u in sources.values() if u), None),
         "video_sources": sources or None,
     }
+
+
+# ------------------------------------------------------------------ video upload
+VIDEO_READY_TIMEOUT = int(os.environ.get("META_VIDEO_READY_TIMEOUT", "300"))  # seconds
+VIDEO_POLL_EVERY = 5
+VIDEO_MIME = {".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime"}
+MAX_VIDEO_BYTES = 500 * 1024 * 1024  # Meta's upload limit
+
+
+async def upload_video(mcp: MetaMCP, account: str, video_url: str, title: str) -> str:
+    """Put a public video into the ad account and return its video_id.
+
+    First lets Meta fetch the URL itself (ads_creative_upload_media). If Meta can't,
+    downloads it here and uploads the bytes (ads_create_upload_url -> POST -> ads_finalize_upload).
+    """
+    try:
+        resp = await mcp.call("ads_creative_upload_media", {
+            **_common(account, CREATE_JOB), "upload_source": "URL", "media_type": "VIDEO",
+            "media_url": video_url, "name": title,
+        })
+        if vid := _find(_decode(resp), ["video_id"]):
+            return vid
+        first_error = {"error": "Meta returned no video_id", "response": resp}
+    except MetaError as e:
+        first_error = e.detail
+    try:
+        return await _upload_video_bytes(mcp, account, video_url)
+    except MetaError as e:
+        raise MetaError(e.status_code, {"error": "Video upload failed",
+                                        "url_upload": first_error, "file_upload": e.detail})
+
+
+async def _upload_video_bytes(mcp: MetaMCP, account: str, video_url: str) -> str:
+    import tempfile
+    from pathlib import PurePosixPath
+    from urllib.parse import urlparse
+
+    import httpx2
+
+    name = PurePosixPath(urlparse(video_url).path).name or "video.mp4"
+    with tempfile.TemporaryFile() as tmp:
+        async with httpx2.AsyncClient(follow_redirects=True, timeout=300) as http:
+            async with http.stream("GET", video_url) as r:
+                if r.status_code != 200:
+                    raise MetaError(400, f"Could not download the video: HTTP {r.status_code}")
+                ctype = r.headers.get("content-type", "").split(";")[0].strip()
+                size = 0
+                async for chunk in r.aiter_bytes():
+                    size += len(chunk)
+                    if size > MAX_VIDEO_BYTES:
+                        raise MetaError(400, "Video is larger than Meta's 500 MB limit.")
+                    tmp.write(chunk)
+        if ctype in VIDEO_MIME.values():
+            mime = ctype
+        else:
+            mime = VIDEO_MIME.get(PurePosixPath(name).suffix.lower(), "video/mp4")
+
+        target = _decode(await mcp.call("ads_create_upload_url", {
+            **_common(account, CREATE_JOB), "file_name": name, "mime_type": mime, "file_size": size,
+        }))
+        upload_url = _find(target, ["upload_url"])
+        headers = next((d["upload_headers"] for d in _dicts(target)
+                        if isinstance(d.get("upload_headers"), dict)), {})
+        if not upload_url:
+            raise MetaError(502, {"error": "Meta returned no upload_url", "response": target})
+
+        tmp.seek(0)
+        async with httpx2.AsyncClient(timeout=600) as http:
+            r = await http.post(upload_url, content=tmp.read(),
+                                headers={**headers, "Content-Type": "application/octet-stream"})
+        if r.status_code != 200:
+            raise MetaError(502, {"error": f"Upload to Meta failed: HTTP {r.status_code}",
+                                  "body": r.text[:500]})
+        token = r.json().get("completion_token")
+
+    done = _decode(await mcp.call("ads_finalize_upload", {
+        **_common(account, CREATE_JOB), "completion_token": token,
+    }))
+    if vid := _find(done, ["video_id"]):
+        return vid
+    raise MetaError(502, {"error": "Meta returned no video_id after finalizing", "response": done})
+
+
+async def wait_for_video(mcp: MetaMCP, account: str, video_id: str) -> None:
+    """A new video must finish processing ("ready") before a creative can use it."""
+    import asyncio
+    import time
+
+    deadline = time.monotonic() + VIDEO_READY_TIMEOUT
+    while True:
+        resp = _decode(await mcp.call("ads_get_ad_videos", {
+            **_common(account, CREATE_JOB), "video_ids": [video_id], "fields": ["id", "status"],
+        }))
+        state = str(_find(resp, ["video_status"]) or "").lower()
+        if state == "ready":
+            return
+        if state in ("error", "upload_failed", "expired"):
+            raise MetaError(400, {"error": f"Meta could not process the video ({state}).",
+                                  "video_id": video_id})
+        if time.monotonic() > deadline:
+            raise MetaError(504, {"error": "The video is still processing at Meta. Try again in a "
+                                           "minute with creative.video_id set, to reuse it without re-uploading.",
+                                  "video_id": video_id, "video_status": state or "unknown"})
+        await asyncio.sleep(VIDEO_POLL_EVERY)

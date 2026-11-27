@@ -70,10 +70,15 @@ class AdSetUpdate(Money):
 
 # ------------------------------------------------------------------ ads
 class CreativeSpec(BaseModel):
+    """Single-image creative (image_hash or image_url) or single-video creative
+    (video_url to upload, or video_id already in the account; thumbnail_url = cover image)."""
     page_id: str
     instagram_user_id: str | None = None
     image_hash: str | None = None
     image_url: str | None = None
+    video_url: str | None = Field(None, description="Public MP4/MOV URL; uploaded to the ad account")
+    video_id: str | None = Field(None, description="A video already in the ad account (skips the upload)")
+    thumbnail_url: str | None = Field(None, description="Video cover image; Meta's default frame if empty")
     link_url: str
     message: str
     headline: str

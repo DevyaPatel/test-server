@@ -22,8 +22,19 @@
         <input name="creative_id" placeholder="Leave empty to build a new creative from the fields below"></label>
       <label>Facebook Page ID<input name="creative.page_id" value="1472466429274644"></label>
       <label>Instagram account ID<input name="creative.instagram_user_id" value="17841417434609723"></label>
-      <label>Image hash<input name="creative.image_hash" value="283e3b4443411f20be69bc6aff4f051f"></label>
-      <label>…or image URL<input name="creative.image_url" type="url" placeholder="Used if hash is empty"></label>
+      <label class="wide">Creative type
+        <select id="creative-type" data-skip>
+          <option value="image" selected>Single image</option>
+          <option value="video">Single video</option>
+        </select>
+      </label>
+      <label class="img-only">Image hash<input name="creative.image_hash" value="283e3b4443411f20be69bc6aff4f051f"></label>
+      <label class="img-only">…or image URL<input name="creative.image_url" type="url" placeholder="Used if hash is empty"></label>
+      <label class="vid-only wide" hidden>Video URL
+        <input name="creative.video_url" type="url" placeholder="https://…/clip.mp4">
+        <small>Public MP4 or MOV, up to 500 MB. Uploaded to the ad account; creating the ad waits until Meta finishes processing it (up to 5 minutes).</small></label>
+      <label class="vid-only" hidden>…or existing video ID<input name="creative.video_id" placeholder="Reuse a video already in the account"></label>
+      <label class="vid-only" hidden>Thumbnail URL<input name="creative.thumbnail_url" type="url" placeholder="https://…/cover.jpg (optional)"></label>
       <label class="wide">Destination URL<input name="creative.link_url" type="url" value="https://akquah.com/products/akquah-sea-greens"></label>
       <label class="wide">Headline<input name="creative.headline" value="Akquah Sea Greens – ₹650"></label>
       <label class="wide">Primary text
@@ -109,10 +120,28 @@
   mountStandardForms("Ad", "A new ad under an unpublished campaign is published via its campaign. ");
   const lastAdSet = store.get("ad_set_id");
   if (lastAdSet) document.getElementById("create-form").elements.ad_set_id.value = lastAdSet;
+  // Image vs video creative: show only that type's fields, and send only those.
+  const typeSel = document.getElementById("creative-type");
+  const showType = () => {
+    const video = typeSel.value === "video";
+    document.querySelectorAll("#create-form .img-only").forEach((el) => (el.hidden = video));
+    document.querySelectorAll("#create-form .vid-only").forEach((el) => (el.hidden = !video));
+  };
+  typeSel.addEventListener("change", showType);
+  showType();
+
   wireEntityPage({
     path: "ads", label: "ad", storeAs: "ad_id",
-    // With an existing creative ID, don't send the creative fields.
-    buildCreate: (b) => (b.creative_id ? { ...b, creative: undefined } : b),
+    buildCreate: (b) => {
+      // With an existing creative ID, don't send the creative fields.
+      if (b.creative_id) return { ...b, creative: undefined };
+      const c = { ...b.creative };
+      const drop = typeSel.value === "video" ? ["image_hash", "image_url"] : ["video_url", "video_id", "thumbnail_url"];
+      drop.forEach((k) => delete c[k]);
+      if (typeSel.value === "video" && !c.video_url && !c.video_id)
+        throw new Error("Enter a video URL or an existing video ID.");
+      return { ...b, creative: c };
+    },
   });
   wireAdPreview();
 </script>

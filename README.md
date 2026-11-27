@@ -49,6 +49,28 @@ instead. `.env` is git-ignored; `GET /api/config` reports whether a token is set
 The test pages' **List** section shows results as a table with an on/off switch per row,
 plus checkboxes and "Turn on / off selected" for several at once.
 
+### Video ads
+
+`POST /api/accounts/{account}/ads` accepts a video creative instead of an image:
+
+```json
+"creative": {"video_url": "https://…/clip.mp4", "thumbnail_url": "https://…/cover.jpg",
+             "message": "…", "headline": "…", "link_url": "https://…", "call_to_action_type": "SHOP_NOW",
+             "page_id": "…", "instagram_user_id": "…"}
+```
+
+1. The video is uploaded to the ad account: Meta fetches `video_url` itself
+   (`ads_creative_upload_media`); if it can't, the server downloads the file and uploads it
+   (`ads_create_upload_url` → POST → `ads_finalize_upload`). Public MP4/MOV, up to 500 MB.
+2. The server waits until Meta has processed the video (`ads_get_ad_videos`, status `ready`;
+   up to `META_VIDEO_READY_TIMEOUT` seconds, default 300).
+3. The creative is built with `video_id` and the thumbnail as its cover image; Meta turns this
+   into `object_story_spec.video_data`.
+
+If processing takes longer, the call returns 504 with the `video_id`: retry with
+`"video_id": "<that id>"` instead of `video_url` to reuse it without uploading again.
+The response includes `"video": {"video_id": …, "uploaded": true|false}`.
+
 Money fields are in normal currency units (₹500) and multiplied by `currency_offset`
 (default 100) for Meta.
 
