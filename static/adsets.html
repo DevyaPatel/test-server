@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ad Sets</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <nav id="nav"></nav>
+  <h1>Ad sets</h1>
+  <p class="sub">Prefilled from AS1 in the Akquah export. The campaign ID is the last campaign you created here.</p>
+  <div id="settings"></div>
+
+  <section>
+    <h2>Create</h2>
+    <form id="create-form">
+      <label class="wide">Campaign ID<input name="campaign_id" required placeholder="Create a campaign first"></label>
+      <label class="wide">Name<input name="name" required value="AS1 | Prospecting | Ocean Skincare Interest | IN 18-44"></label>
+      <label>Optimization goal
+        <select name="optimization_goal">
+          <option value="LINK_CLICKS" selected>Link clicks</option>
+          <option value="LANDING_PAGE_VIEWS">Landing page views</option>
+          <option value="OFFSITE_CONVERSIONS">Conversions (needs promoted object)</option>
+          <option value="VALUE">Conversion value (needs promoted object)</option>
+          <option value="REACH">Reach</option>
+          <option value="IMPRESSIONS">Impressions</option>
+        </select>
+      </label>
+      <label>Billing event
+        <select name="billing_event">
+          <option value="IMPRESSIONS" selected>Impressions</option>
+          <option value="LINK_CLICKS">Link clicks</option>
+        </select>
+      </label>
+      <label>Destination type
+        <select name="destination_type">
+          <option value="" selected>Not set (as in export)</option>
+          <option value="WEBSITE">Website</option>
+        </select>
+      </label>
+      <label>Countries<input name="targeting.countries" data-type="list" value="IN"><small>Comma-separated</small></label>
+      <label>Hard minimum age<input name="targeting.age_min" data-type="number" type="number" min="13" max="65" value="18"></label>
+      <label>Suggested age range<input name="targeting.age_range" data-type="numlist" value="18,44">
+        <small>Advantage+ audience suggestion, e.g. 18,44</small></label>
+      <label class="wide">Promoted object (optional JSON)
+        <input name="promoted_object" data-type="json" placeholder='{"pixel_id":"…","custom_event_type":"PURCHASE"}'>
+        <small>Required for conversion goals.</small></label>
+      <label>Daily budget (₹)
+        <input name="daily_budget" data-type="number" type="number" min="0" step="any">
+        <small>Only if the campaign has no budget.</small></label>
+      <label>Currency multiplier<input name="currency_offset" data-type="number" type="number" min="1" value="100"></label>
+      <div class="actions"><button type="submit">Create ad set</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>List &amp; turn on/off</h2>
+    <form id="list-form"></form>
+  </section>
+
+  <section>
+    <h2>Update</h2>
+    <form id="update-form">
+      <label class="wide">Ad set ID<input name="entity_id"></label>
+      <label>New name<input name="name" placeholder="Unchanged"></label>
+      <label>Status
+        <select name="status">
+          <option value="">Unchanged</option>
+          <option value="PAUSED">Pause</option>
+          <option value="ARCHIVED">Archive</option>
+        </select>
+      </label>
+      <label>New daily budget (₹)<input name="daily_budget" data-type="number" type="number" min="0" step="any" placeholder="Unchanged (ABO only)"></label>
+      <label>Currency multiplier<input name="currency_offset" data-type="number" type="number" min="1" value="100"></label>
+      <p class="note wide">Targeting (fill all three to replace the ad set's targeting):</p>
+      <label>Countries<input name="targeting.countries" data-type="list" placeholder="Unchanged"></label>
+      <label>Hard minimum age<input name="targeting.age_min" data-type="number" type="number" placeholder="Unchanged"></label>
+      <label>Suggested age range<input name="targeting.age_range" data-type="numlist" placeholder="e.g. 18,54"></label>
+      <div class="actions"><button type="submit">Update ad set</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Duplicate</h2>
+    <p class="note" style="margin-bottom:12px">Copies the ad set with all of its ads, into the same campaign. Copies are drafts: publish them (or their campaign) to run them.</p>
+    <form id="duplicate-form"></form>
+  </section>
+
+  <section>
+    <h2>Publish</h2>
+    <form id="publish-form"></form>
+  </section>
+
+  <section>
+    <h2>Delete</h2>
+    <form id="delete-form"></form>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+  mountNav("Ad sets"); mountSettings();
+  mountStandardForms("Ad set", "A new ad set under an unpublished campaign is published via its campaign. ");
+  const lastCampaign = store.get("campaign_id");
+  if (lastCampaign) document.getElementById("create-form").elements.campaign_id.value = lastCampaign;
+  wireEntityPage({ path: "adsets", label: "ad set", storeAs: "ad_set_id" });
+</script>
+</body>
+</html>

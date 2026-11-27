@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ads</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <nav id="nav"></nav>
+  <h1>Ads</h1>
+  <p class="sub">Single-image ad prefilled from AD1 (Sea Greens). The ad set ID is the last ad set you created here.</p>
+  <div id="settings"></div>
+
+  <section>
+    <h2>Create</h2>
+    <form id="create-form">
+      <label class="wide">Ad set ID<input name="ad_set_id" required placeholder="Create an ad set first"></label>
+      <label class="wide">Ad name<input name="name" required value="AD1 | Sea Greens | Single Image | Prospecting"></label>
+      <label class="wide">Existing creative ID (optional)
+        <input name="creative_id" placeholder="Leave empty to build a new creative from the fields below"></label>
+      <label>Facebook Page ID<input name="creative.page_id" value="1472466429274644"></label>
+      <label>Instagram account ID<input name="creative.instagram_user_id" value="17841417434609723"></label>
+      <label>Image hash<input name="creative.image_hash" value="283e3b4443411f20be69bc6aff4f051f"></label>
+      <label>…or image URL<input name="creative.image_url" type="url" placeholder="Used if hash is empty"></label>
+      <label class="wide">Destination URL<input name="creative.link_url" type="url" value="https://akquah.com/products/akquah-sea-greens"></label>
+      <label class="wide">Headline<input name="creative.headline" value="Akquah Sea Greens – ₹650"></label>
+      <label class="wide">Primary text
+        <textarea name="creative.message">Give your skin the refreshing touch of the waves. Akquah Sea Greens: year-round hydration from the ocean.</textarea></label>
+      <label class="wide">Description<input name="creative.description" value="Wrapped in the pure essence of the ocean"></label>
+      <label>Call to action
+        <select name="creative.call_to_action_type">
+          <option value="SHOP_NOW" selected>Shop Now</option>
+          <option value="BUY_NOW">Buy Now</option>
+          <option value="ORDER_NOW">Order Now</option>
+          <option value="LEARN_MORE">Learn More</option>
+          <option value="SIGN_UP">Sign Up</option>
+        </select>
+      </label>
+      <label>URL parameters<input name="creative.url_tags" placeholder="utm_source=facebook&amp;utm_medium=paid"></label>
+      <div class="actions"><button type="submit">Create ad</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>List &amp; turn on/off</h2>
+    <form id="list-form"></form>
+  </section>
+
+  <section>
+    <h2>Preview</h2>
+    <p class="note" style="margin-bottom:12px">See how an ad looks in a placement, or read its creative (text, image, video). Works for published and draft ads.</p>
+    <form id="preview-form">
+      <label>Ad ID<input name="entity_id"></label>
+      <label>Placement
+        <select name="ad_format">
+          <option value="MOBILE_FEED_STANDARD">Facebook feed (mobile)</option>
+          <option value="INSTAGRAM_STANDARD">Instagram feed</option>
+          <option value="INSTAGRAM_STORY">Instagram story</option>
+          <option value="INSTAGRAM_REELS">Instagram reels</option>
+          <option value="FACEBOOK_STORY_MOBILE">Facebook story</option>
+          <option value="FACEBOOK_REELS_MOBILE">Facebook reels</option>
+        </select>
+      </label>
+      <div class="actions">
+        <button type="submit">Show preview</button>
+        <button type="button" class="ghost" id="creative-btn">Show creative</button>
+      </div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Update</h2>
+    <form id="update-form">
+      <label class="wide">Ad ID<input name="entity_id"></label>
+      <label>New name<input name="name" placeholder="Unchanged"></label>
+      <label>Status
+        <select name="status">
+          <option value="">Unchanged</option>
+          <option value="PAUSED">Pause</option>
+          <option value="ARCHIVED">Archive</option>
+        </select>
+      </label>
+      <label class="wide">Swap creative ID<input name="creative_id" placeholder="Unchanged (unpublished ads only)"></label>
+      <div class="actions"><button type="submit">Update ad</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Duplicate</h2>
+    <p class="note" style="margin-bottom:12px">Copies the ad into the same ad set. Copies are drafts: publish them (or their campaign) to run them.</p>
+    <form id="duplicate-form"></form>
+  </section>
+
+  <section>
+    <h2>Publish</h2>
+    <form id="publish-form"></form>
+  </section>
+
+  <section>
+    <h2>Delete</h2>
+    <form id="delete-form"></form>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+  mountNav("Ads"); mountSettings();
+  mountStandardForms("Ad", "A new ad under an unpublished campaign is published via its campaign. ");
+  const lastAdSet = store.get("ad_set_id");
+  if (lastAdSet) document.getElementById("create-form").elements.ad_set_id.value = lastAdSet;
+  wireEntityPage({
+    path: "ads", label: "ad", storeAs: "ad_id",
+    // With an existing creative ID, don't send the creative fields.
+    buildCreate: (b) => (b.creative_id ? { ...b, creative: undefined } : b),
+  });
+  wireAdPreview();
+</script>
+</body>
+</html>

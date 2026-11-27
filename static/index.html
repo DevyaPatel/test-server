@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meta Ads Console</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <nav id="nav"></nav>
+  <h1>Meta Ads Console</h1>
+  <p class="sub">Test pages for the FastAPI server. Enter your token and account once; every page uses them.</p>
+  <div id="settings"></div>
+
+  <div class="grid-links">
+    <a href="campaigns.html"><b>1. Campaigns</b><span>Create, list, update, delete, publish</span></a>
+    <a href="adsets.html"><b>2. Ad sets</b><span>Prefilled with the last campaign you created</span></a>
+    <a href="ads.html"><b>3. Ads</b><span>Single-image ad, prefilled with the last ad set</span></a>
+    <a href="/docs"><b>API docs</b><span>Swagger UI for every endpoint</span></a>
+  </div>
+
+  <section style="margin-top:16px">
+    <h2>How it works</h2>
+    <p class="note">New campaigns, ad sets and ads are staged as <b>drafts</b> in Ads Manager. Nothing runs or spends
+      until you publish. Publishing a campaign also publishes its draft ad sets and ads. Typical flow:
+      create a campaign → an ad set under it → an ad under that → publish the campaign.</p>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>mountNav("Home"); mountSettings();</script>
+</body>
+</html>

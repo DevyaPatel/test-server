@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Campaigns</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <nav id="nav"></nav>
+  <h1>Campaigns</h1>
+  <p class="sub">Prefilled from the Akquah export. Budgets are in rupees.</p>
+  <div id="settings"></div>
+
+  <section>
+    <h2>Create</h2>
+    <form id="create-form">
+      <label class="wide">Name<input name="name" required value="Akquah | TEST | Sales | India"></label>
+      <label>Objective
+        <select name="objective">
+          <option value="OUTCOME_SALES" selected>Sales</option>
+          <option value="OUTCOME_TRAFFIC">Traffic</option>
+          <option value="OUTCOME_AWARENESS">Awareness</option>
+          <option value="OUTCOME_ENGAGEMENT">Engagement</option>
+          <option value="OUTCOME_LEADS">Leads</option>
+        </select>
+      </label>
+      <label>Daily budget (₹, campaign level)
+        <input name="daily_budget" data-type="number" type="number" min="0" step="any" value="500">
+        <small>Leave empty to set budgets per ad set instead.</small>
+      </label>
+      <label>Bid strategy
+        <select name="bid_strategy">
+          <option value="LOWEST_COST_WITHOUT_CAP" selected>Highest volume (no cap)</option>
+          <option value="COST_CAP">Cost per result goal</option>
+          <option value="LOWEST_COST_WITH_BID_CAP">Bid cap</option>
+        </select>
+      </label>
+      <label>Currency multiplier
+        <input name="currency_offset" data-type="number" type="number" min="1" value="100">
+        <small>100 for INR/USD.</small>
+      </label>
+      <div class="actions"><button type="submit">Create campaign</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>List &amp; turn on/off</h2>
+    <form id="list-form"></form>
+  </section>
+
+  <section>
+    <h2>Update</h2>
+    <form id="update-form">
+      <label class="wide">Campaign ID<input name="entity_id"></label>
+      <label>New name<input name="name" placeholder="Unchanged"></label>
+      <label>New daily budget (₹)<input name="daily_budget" data-type="number" type="number" min="0" step="any" placeholder="Unchanged"></label>
+      <label>Status
+        <select name="status">
+          <option value="">Unchanged</option>
+          <option value="PAUSED">Pause</option>
+          <option value="ARCHIVED">Archive</option>
+        </select>
+      </label>
+      <label>Currency multiplier<input name="currency_offset" data-type="number" type="number" min="1" value="100"></label>
+      <div class="actions"><button type="submit">Update campaign</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Duplicate</h2>
+    <p class="note" style="margin-bottom:12px">Copies the campaign with all of its ad sets and ads. Copies are drafts: publish them (or their campaign) to run them.</p>
+    <form id="duplicate-form"></form>
+  </section>
+
+  <section>
+    <h2>Publish</h2>
+    <form id="publish-form"></form>
+  </section>
+
+  <section>
+    <h2>Delete</h2>
+    <form id="delete-form"></form>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+  mountNav("Campaigns"); mountSettings();
+  mountStandardForms("Campaign", "Publishes the campaign together with its draft ad sets and ads. ");
+  wireEntityPage({ path: "campaigns", label: "campaign", storeAs: "campaign_id" });
+</script>
+</body>
+</html>
