@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Account</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <nav id="nav"></nav>
+  <h1>Account</h1>
+  <p class="sub">Account-wide reads: everything at a glance, daily numbers, account health and Meta's review problems.</p>
+  <div id="settings"></div>
+
+  <section>
+    <h2>Health</h2>
+    <p class="note" style="margin-bottom:12px">Account status, payment method, Page access and the Instagram account linked to the Page.</p>
+    <form id="health-form">
+      <div class="actions"><button type="submit">Check health</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Overview</h2>
+    <p class="note" style="margin-bottom:12px">Campaigns, ad sets and ads with spend, clicks, results, budgets and parent IDs, plus unpublished drafts.</p>
+    <form id="overview-form">
+      <label>Date range
+        <select name="date_preset">
+          <option value="maximum" selected>All time</option>
+          <option value="today">Today</option>
+          <option value="yesterday">Yesterday</option>
+          <option value="last_7d">Last 7 days</option>
+          <option value="last_30d">Last 30 days</option>
+          <option value="this_month">This month</option>
+          <option value="last_month">Last month</option>
+        </select>
+      </label>
+      <div class="actions"><button type="submit">Load overview</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Daily trend</h2>
+    <form id="trend-form">
+      <label>Level
+        <select name="level"><option value="campaign">Campaigns</option><option value="adset">Ad sets</option><option value="ad">Ads</option></select>
+      </label>
+      <label>Date range
+        <select name="date_preset">
+          <option value="last_7d">Last 7 days</option>
+          <option value="last_30d" selected>Last 30 days</option>
+          <option value="last_90d">Last 90 days</option>
+          <option value="this_month">This month</option>
+          <option value="last_month">Last month</option>
+        </select>
+      </label>
+      <label>…or from<input name="since" type="date"></label>
+      <label>to<input name="until" type="date"></label>
+      <label class="wide">Only these IDs (optional)<input name="ids" placeholder="Comma-separated IDs of the chosen level"></label>
+      <div class="actions"><button type="submit">Load trend</button></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>Issues</h2>
+    <p class="note" style="margin-bottom:12px">Validation and publish errors from the draft, and delivery-blocking errors such as a disapproved ad or a missing payment method.</p>
+    <form id="issues-form">
+      <label class="wide">Campaign, ad set or ad IDs<input name="object_ids" required placeholder="Comma-separated"></label>
+      <div class="actions"><button type="submit">Check issues</button></div>
+    </form>
+  </section>
+</main>
+<script src="common.js"></script>
+<script>
+  mountNav("Account"); mountSettings();
+  const $ = (id) => document.getElementById(id);
+
+  const query = (form) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(formToJson(form))) q.set(k, v);
+    return q.toString();
+  };
+
+  $("health-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    run(e.target, "Checking…", async (out) => {
+      const data = await api("GET", "health");
+      out.ok(data.ready ? "Ready to advertise." : "Some checks need attention.");
+      const ul = document.createElement("ul");
+      ul.className = "checklist";
+      for (const c of data.checklist) {
+        const li = document.createElement("li");
+        li.dataset.ok = String(c.ok);
+        li.textContent = `${c.ok === true ? "✓" : c.ok === false ? "✗" : "?"} ${c.label}`
+          + (c.detail && typeof c.detail === "string" ? ` (${c.detail})` : "");
+        ul.append(li);
+      }
+      out.el.append(ul);
+      if (data.currency) out.el.append(Object.assign(document.createElement("p"), { className: "note",
+        textContent: `Currency ${data.currency}; minimum daily budget ${data.min_daily_budget / (data.currency_offset || 100)} ${data.currency}.` }));
+      appendRaw(out.el, data);
+    });
+  });
+
+  $("overview-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    run(e.target, "Loading…", async (out) => {
+      const data = await api("GET", `overview?${query(e.target)}`);
+      out.ok(`${data.campaigns.length} campaigns, ${data.adsets.length} ad sets, ${data.ads.length} ads, `
+        + `${data.drafts.length} draft campaign(s).` + (data.errors ? ` Some reads failed: ${Object.keys(data.errors).join(", ")}.` : ""));
+      appendRaw(out.el, data);
+      out.el.querySelector("details").open = true;
+    });
+  });
+
+  $("trend-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = e.target, body = formToJson(f);
+    if (body.since || body.until) delete body.date_preset;
+    const q = new URLSearchParams(body).toString();
+    run(f, "Loading…", async (out) => {
+      const data = await api("GET", `trend?${q}`);
+      out.ok(`${data.rows.length} daily rows.`);
+      appendRaw(out.el, data);
+      out.el.querySelector("details").open = true;
+    });
+  });
+
+  $("issues-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    run(e.target, "Checking…", async (out) => {
+      const data = await api("GET", `issues?${query(e.target)}`);
+      out.ok(data.has_issues
+        ? `${data.draft_issues.length} draft issue(s), ${data.delivery_errors.length} delivery error(s).`
+        : "No issues reported.");
+      appendRaw(out.el, data);
+    });
+  });
+</script>
+</body>
+</html>

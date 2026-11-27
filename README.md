@@ -49,6 +49,33 @@ instead. `.env` is git-ignored; `GET /api/config` reports whether a token is set
 The test pages' **List** section shows results as a table with an on/off switch per row,
 plus checkboxes and "Turn on / off selected" for several at once.
 
+### Account endpoints
+
+| Method | Path | What it does | Meta tools |
+|---|---|---|---|
+| GET | `/api/accounts/{account}/overview?date_preset=maximum` | Campaigns, ad sets and ads with spend, clicks, results, budgets, parent IDs (`campaign_id`, `adset_id`) and targeting, plus unpublished drafts | `ads_get_ad_entities` per level + once with `object_state=draft` |
+| GET | `/api/accounts/{account}/trend?level=campaign&date_preset=last_30d` | One row per entity per day. Also `since`/`until` (YYYY-MM-DD) instead of `date_preset`, and `ids` to limit | `ads_get_ad_entities` with `time_increment=1` |
+| GET | `/api/accounts/{account}/health` | Checklist: account active, payment method, Page access, Instagram linked to the Page; plus currency and minimum daily budget | `ads_get_ad_accounts`, `ads_get_ad_account_pages`, `ads_get_pages_for_business`, `ads_get_ig_accounts` |
+| GET | `/api/accounts/{account}/issues?object_ids=1,2` | Draft `active_errors` / `publish_error` and delivery-blocking errors (disapproved, payment…) | `ads_get_ad_entities` (draft), `ads_get_errors` |
+
+`date_preset` accepts Meta's presets (`today`, `last_7d`, `last_30d`, `this_month`, `maximum`…).
+Money values come back as `{"value": "…", "unit": "INR"}`. `trend` doesn't use
+`ads_insights_performance_trend`: that tool takes no date range and has no campaign level.
+If one of several reads fails, the others are still returned and `errors` names the failed one.
+
+### Carousel ads
+
+Add `cards` (2–10) to the creative on `POST /api/accounts/{account}/ads`, without
+`image_hash` / `image_url` / `video_url`:
+
+```json
+"cards": [{"image_url": "https://…/1.jpg", "link": "https://…", "headline": "…", "description": "…"},
+          {"image_hash": "…", "headline": "…"}]
+```
+
+Each card needs `image_url`, `image_hash` or `video_id`. A card without `link` or
+`call_to_action_type` uses the creative's `link_url` / `call_to_action_type`.
+
 ### Video ads
 
 `POST /api/accounts/{account}/ads` accepts a video creative instead of an image:

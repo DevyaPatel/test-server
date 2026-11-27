@@ -90,3 +90,8 @@ iframe.ad-preview { display: block; width: 100%; max-width: 420px; height: 720px
 @media (max-width: 640px) { .creative-card { grid-template-columns: 1fr; } }
 
 [hidden] { display: none !important; }
+
+ul.checklist { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; font-size: 14px; }
+ul.checklist li[data-ok="true"] { color: var(--ok); }
+ul.checklist li[data-ok="false"] { color: var(--error); }
+ul.checklist li[data-ok="null"] { color: var(--muted); }

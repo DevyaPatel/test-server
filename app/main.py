@@ -18,7 +18,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .deps import env_token
 from .mcp_client import MetaError
-from .routers import ad_media, ads, adsets, campaigns
+from .routers import account, ad_media, ads, adsets, campaigns
 
 app = FastAPI(
     title="Meta Ads API",
@@ -28,7 +28,7 @@ app = FastAPI(
                 "Authenticate with `Authorization: Bearer <Meta access token>`.",
 )
 
-for router in (campaigns, adsets, ads, ad_media):
+for router in (campaigns, adsets, ads, ad_media, account.router):
     app.include_router(router)
 
 

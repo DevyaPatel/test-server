@@ -3,6 +3,7 @@
 One MCP session per API request, authenticated with the caller's Meta access token.
 """
 
+import asyncio
 import json
 import secrets
 import string
@@ -53,6 +54,7 @@ class MetaMCP:
         self._session: ClientSession | None = None
         self._stack = None
         self._http_error: dict = {}
+        self._connect_lock = asyncio.Lock()
         self.conversation_id = conversation_id()
 
     async def __aenter__(self) -> "MetaMCP":
@@ -116,8 +118,9 @@ class MetaMCP:
         """Call a Meta Ads tool. Adds client_conversation_id; drops None values."""
         payload = {k: v for k, v in args.items() if v is not None}
         payload["client_conversation_id"] = self.conversation_id
-        if self._session is None:
-            await self._connect()
+        async with self._connect_lock:  # parallel calls share one session
+            if self._session is None:
+                await self._connect()
         try:
             result = await self._session.call_tool(tool, payload)
         except BaseException as e:

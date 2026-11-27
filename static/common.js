@@ -41,7 +41,7 @@ let SERVER_TOKEN = false;
 
 function mountNav(active) {
   const pages = [["index.html", "Home"], ["campaigns.html", "Campaigns"], ["adsets.html", "Ad sets"],
-                 ["ads.html", "Ads"], ["/docs", "API docs"]];
+                 ["ads.html", "Ads"], ["account.html", "Account"], ["/docs", "API docs"]];
   document.getElementById("nav").innerHTML = pages
     .map(([href, label]) => `<a href="${href}"${label === active ? ' class="active"' : ""}>${label}</a>`).join("");
 }

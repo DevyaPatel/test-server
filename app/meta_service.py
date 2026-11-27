@@ -127,10 +127,22 @@ async def create_ad(mcp: MetaMCP, account: str, b: AdCreate) -> dict:
     if not creative_id:
         c = b.creative
         is_video = bool(c.video_url or c.video_id)
-        if not is_video and not (c.image_hash or c.image_url):
+        if c.cards is not None:
+            if not 2 <= len(c.cards) <= 10:
+                raise MetaError(422, "A carousel needs 2 to 10 cards.")
+            for i, card in enumerate(c.cards, 1):
+                if not (card.image_url or card.image_hash or card.video_id):
+                    raise MetaError(422, f"Card {i} needs image_url, image_hash or video_id.")
+            if is_video or c.image_hash or c.image_url:
+                raise MetaError(422, "A carousel takes its media from cards: leave out "
+                                     "image_hash, image_url, video_url and video_id.")
+        elif not is_video and not (c.image_hash or c.image_url):
             raise MetaError(422, "creative needs image_hash or image_url (image ad), "
-                                 "or video_url / video_id (video ad).")
-        if is_video:
+                                 "video_url / video_id (video ad), or cards (carousel).")
+        if c.cards is not None:
+            # Meta builds the carousel (child_attachments); link_url / CTA are per-card fallbacks.
+            media = {"cards": [card.model_dump(exclude_none=True) for card in c.cards]}
+        elif is_video:
             video_id = c.video_id or await upload_video(mcp, account, c.video_url, b.name)
             out["video"] = {"video_id": video_id, "uploaded": not c.video_id}
             await wait_for_video(mcp, account, video_id)

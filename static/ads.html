@@ -26,6 +26,7 @@
         <select id="creative-type" data-skip>
           <option value="image" selected>Single image</option>
           <option value="video">Single video</option>
+          <option value="carousel">Carousel</option>
         </select>
       </label>
       <label class="img-only">Image hash<input name="creative.image_hash" value="283e3b4443411f20be69bc6aff4f051f"></label>
@@ -34,6 +35,13 @@
         <input name="creative.video_url" type="url" placeholder="https://…/clip.mp4">
         <small>Public MP4 or MOV, up to 500 MB. Uploaded to the ad account; creating the ad waits until Meta finishes processing it (up to 5 minutes).</small></label>
       <label class="vid-only" hidden>…or existing video ID<input name="creative.video_id" placeholder="Reuse a video already in the account"></label>
+      <label class="car-only wide" hidden>Cards (2 to 10)
+        <textarea name="creative.cards" data-type="json" rows="10">[
+  {"image_hash": "283e3b4443411f20be69bc6aff4f051f", "link": "https://akquah.com/products/akquah-sea-greens",
+   "headline": "Akquah Sea Greens", "description": "₹650"},
+  {"image_hash": "283e3b4443411f20be69bc6aff4f051f", "headline": "Shop Akquah"}
+]</textarea>
+        <small>Each card: image_url (or image_hash, or video_id), and optional link, headline, description. Cards without a link use the destination URL below. The sample uses your Sea Greens image twice; swap in other images.</small></label>
       <label class="vid-only" hidden>Thumbnail URL<input name="creative.thumbnail_url" type="url" placeholder="https://…/cover.jpg (optional)"></label>
       <label class="wide">Destination URL<input name="creative.link_url" type="url" value="https://akquah.com/products/akquah-sea-greens"></label>
       <label class="wide">Headline<input name="creative.headline" value="Akquah Sea Greens – ₹650"></label>
@@ -123,9 +131,10 @@
   // Image vs video creative: show only that type's fields, and send only those.
   const typeSel = document.getElementById("creative-type");
   const showType = () => {
-    const video = typeSel.value === "video";
-    document.querySelectorAll("#create-form .img-only").forEach((el) => (el.hidden = video));
-    document.querySelectorAll("#create-form .vid-only").forEach((el) => (el.hidden = !video));
+    const t = typeSel.value;
+    document.querySelectorAll("#create-form .img-only").forEach((el) => (el.hidden = t !== "image"));
+    document.querySelectorAll("#create-form .vid-only").forEach((el) => (el.hidden = t !== "video"));
+    document.querySelectorAll("#create-form .car-only").forEach((el) => (el.hidden = t !== "carousel"));
   };
   typeSel.addEventListener("change", showType);
   showType();
@@ -136,7 +145,10 @@
       // With an existing creative ID, don't send the creative fields.
       if (b.creative_id) return { ...b, creative: undefined };
       const c = { ...b.creative };
-      const drop = typeSel.value === "video" ? ["image_hash", "image_url"] : ["video_url", "video_id", "thumbnail_url"];
+      const keep = { image: ["image_hash", "image_url"], video: ["video_url", "video_id", "thumbnail_url"],
+                     carousel: ["cards"] }[typeSel.value];
+      const drop = ["image_hash", "image_url", "video_url", "video_id", "thumbnail_url", "cards"]
+        .filter((k) => !keep.includes(k));
       drop.forEach((k) => delete c[k]);
       if (typeSel.value === "video" && !c.video_url && !c.video_id)
         throw new Error("Enter a video URL or an existing video ID.");
