@@ -37,6 +37,15 @@ async def trend(level: svc.Level = "campaign",
     return await svc.trend(mcp, acct, level, date_preset, since, until, _ids(ids))
 
 
+@router.get("/performance", summary="Whole-account spend, purchases and purchase value")
+async def performance(date_preset: svc.DatePreset = "last_90d",
+                      acct: str = Depends(account_id), mcp: MetaMCP = Depends(get_mcp)):
+    """One ads_get_ad_entities read at level ad_account: `spend` and `purchase_value` in normal
+    currency units, `purchases` a count. `purchases` / `purchase_value` are null when Meta
+    attributed none (or the account has no Pixel)."""
+    return await svc.performance(mcp, acct, date_preset)
+
+
 @router.get("/health", summary="Account status, payment method, Page and Instagram access")
 async def health(acct: str = Depends(account_id), mcp: MetaMCP = Depends(get_mcp)):
     """`checklist` items have ok = true / false / null (null: Meta didn't say or the read failed)."""

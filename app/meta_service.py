@@ -192,7 +192,7 @@ def ad_set_fields(b: AdSetUpdate) -> dict:
             "daily_budget": _money(b.daily_budget, b.currency_offset),
             "lifetime_budget": _money(b.lifetime_budget, b.currency_offset),
             "targeting": json.loads(_targeting(b.targeting)) if b.targeting else None,
-            "end_time": b.end_time}
+            "start_time": b.start_time, "end_time": b.end_time}
 
 
 def ad_fields(b: AdUpdate) -> dict:

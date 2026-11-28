@@ -105,6 +105,32 @@ async def trend(mcp: MetaMCP, account: str, level: str, date_preset: str | None,
     return {"account_id": account, "level": level, **date, "rows": rows}
 
 
+# ------------------------------------------------------------------ performance
+def _amount(value) -> float | None:
+    """Meta's money comes as {"value": "68.32", "unit": "INR"}; counts come as plain numbers."""
+    if isinstance(value, dict):
+        value = value.get("value")
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+async def performance(mcp: MetaMCP, account: str, date_preset: str) -> dict:
+    """Whole-account spend and Meta-attributed purchases and their value, for every campaign in
+    the account (not only ones made through this API). Nulls: Meta counted none."""
+    rows = await _entities(mcp, account, "ad_account", {
+        "fields": ["amount_spent", "omni_purchase", "omni_purchase_values"],
+        "date_preset": date_preset})
+    row = rows[0] if rows else {}
+    spent = row.get("amount_spent")
+    return {"account_id": account, "date_preset": date_preset,
+            "currency": spent.get("unit") if isinstance(spent, dict) else None,
+            "spend": _amount(spent) or 0.0,
+            "purchases": _amount(row.get("omni_purchase")),
+            "purchase_value": _amount(row.get("omni_purchase_values"))}
+
+
 # ------------------------------------------------------------------ health
 async def _find_account(mcp: MetaMCP, account: str) -> dict | None:
     cursor = None

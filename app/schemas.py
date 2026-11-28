@@ -65,6 +65,7 @@ class AdSetUpdate(Money):
     daily_budget: float | None = Field(None, gt=0)
     lifetime_budget: float | None = Field(None, gt=0)
     targeting: Targeting | None = None
+    start_time: str | None = None
     end_time: str | None = None
 
 

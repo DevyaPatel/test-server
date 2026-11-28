@@ -55,6 +55,7 @@ plus checkboxes and "Turn on / off selected" for several at once.
 |---|---|---|---|
 | GET | `/api/accounts/{account}/overview?date_preset=maximum` | Campaigns, ad sets and ads with spend, clicks, results, budgets, parent IDs (`campaign_id`, `adset_id`) and targeting, plus unpublished drafts | `ads_get_ad_entities` per level + once with `object_state=draft` |
 | GET | `/api/accounts/{account}/trend?level=campaign&date_preset=last_30d` | One row per entity per day. Also `since`/`until` (YYYY-MM-DD) instead of `date_preset`, and `ids` to limit | `ads_get_ad_entities` with `time_increment=1` |
+| GET | `/api/accounts/{account}/performance?date_preset=last_90d` | Whole-account spend, purchases and purchase value (`spend`, `purchase_value` in normal units; `purchases` a count; null when Meta attributed none) | `ads_get_ad_entities` with `level=ad_account`, fields `amount_spent`, `omni_purchase`, `omni_purchase_values` |
 | GET | `/api/accounts/{account}/health` | Checklist: account active, payment method, Page access, Instagram linked to the Page; plus currency and minimum daily budget | `ads_get_ad_accounts`, `ads_get_ad_account_pages`, `ads_get_pages_for_business`, `ads_get_ig_accounts` |
 | GET | `/api/accounts/{account}/issues?object_ids=1,2` | Draft `active_errors` / `publish_error` and delivery-blocking errors (disapproved, payment…) | `ads_get_ad_entities` (draft), `ads_get_errors` |
 
