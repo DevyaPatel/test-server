@@ -14,7 +14,8 @@ DatePreset = Literal[
 Level = Literal["campaign", "adset", "ad"]
 
 METRICS = ["amount_spent", "impressions", "reach", "clicks", "ctr", "cpc", "cpm",
-           "results", "cost_per_result"]
+           "results", "cost_per_result", "link_click", "omni_landing_page_view", "omni_add_to_cart",
+           "omni_initiated_checkout", "omni_purchase", "omni_purchase_values"]
 FIELDS = {
     "campaign": ["id", "name", "status", "effective_status", "objective", "daily_budget",
                  "lifetime_budget", "budget_remaining", "bid_strategy", "start_time", "stop_time"],
