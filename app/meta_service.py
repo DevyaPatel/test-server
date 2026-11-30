@@ -4,6 +4,7 @@ Meta's MCP server runs in draft mode: creates and most edits are staged in the
 Ads Manager draft and only take effect once published (`publish`).
 """
 
+import asyncio
 import json
 import os
 from typing import Literal
@@ -80,6 +81,82 @@ async def list_entities(mcp: MetaMCP, account: str, entity: EntityType, state: s
     return resp
 
 
+# ------------------------------------------------------------------ budget level
+def _rows_of(resp: dict, key: str) -> list:
+    rows = resp.get(key)
+    if isinstance(rows, str):
+        try:
+            rows = json.loads(rows)
+        except json.JSONDecodeError:
+            return []
+    return rows if isinstance(rows, list) else []
+
+
+def _has_amount(value) -> bool:
+    """Meta sends live money as {"value": "700.00", ...} and draft money as a plain number."""
+    if isinstance(value, dict):
+        value = value.get("value")
+    try:
+        return float(value) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+async def campaign_budget(mcp: MetaMCP, account: str, campaign_id: str) -> str | None:
+    """"daily" or "lifetime" when the campaign holds the budget (Advantage+ campaign budget),
+    None when its ad sets do. An unpublished draft's values win over the live campaign's."""
+    draft, live = await asyncio.gather(
+        mcp.call("ads_get_ad_entities", {**_common(account, READ_JOB), "object_state": "draft",
+                                         "object_ids": [campaign_id]}),
+        mcp.call("ads_get_ad_entities", {**_common(account, READ_JOB), "level": "campaign",
+                                         "object_ids": [campaign_id],
+                                         "fields": ["id", "daily_budget", "lifetime_budget"]}),
+        return_exceptions=True,
+    )
+    for row in _rows_of(draft, "ad_drafts") if isinstance(draft, dict) else []:
+        if row.get("ad_object_id") != campaign_id:
+            continue
+        values = row.get("values") or {}
+        for kind in ("daily", "lifetime"):
+            change = values.get(f"{kind}_budget")
+            if isinstance(change, dict) and "new" in change:
+                return kind if _has_amount(change["new"]) else None
+    for row in _rows_of(live, "ad_entities") if isinstance(live, dict) else []:
+        for kind in ("daily", "lifetime"):
+            if _has_amount(row.get(f"{kind}_budget")):
+                return kind
+    if isinstance(live, Exception) and isinstance(draft, Exception):
+        raise live
+    return None
+
+
+async def ad_set_campaign(mcp: MetaMCP, account: str, ad_set_id: str) -> str | None:
+    """The campaign an ad set (live, or still a draft) belongs to."""
+    resp = await mcp.call("ads_get_ad_entities", {**_common(account, READ_JOB), "level": "adset",
+                                                  "object_ids": [ad_set_id],
+                                                  "fields": ["id", "campaign_id"]})
+    for row in _rows_of(resp, "ad_entities"):
+        if row.get("campaign_id"):
+            return str(row["campaign_id"])
+    resp = await mcp.call("ads_get_ad_entities", {**_common(account, READ_JOB),
+                                                  "object_state": "draft",
+                                                  "object_ids": [ad_set_id]})
+    for row in _rows_of(resp, "ad_drafts"):
+        if row.get("ad_object_id") == ad_set_id and row.get("parent_ad_object_id"):
+            return str(row["parent_ad_object_id"])
+    return None
+
+
+async def _refuse_ad_set_budget_under_campaign_budget(mcp: MetaMCP, account: str,
+                                                      campaign_id: str | None) -> None:
+    """Meta rejects an ad set budget under a campaign that has its own, and the create job can
+    hang instead of failing cleanly, so say so before sending anything."""
+    if campaign_id and (kind := await campaign_budget(mcp, account, campaign_id)):
+        raise MetaError(422, f"Campaign {campaign_id} has its own {kind} budget, so its ad sets "
+                             "share it. Leave the ad set budget empty, or remove the campaign's "
+                             "budget first.")
+
+
 # ------------------------------------------------------------------ creates
 async def create_campaign(mcp: MetaMCP, account: str, b: CampaignCreate) -> dict:
     cbo = b.daily_budget is not None or b.lifetime_budget is not None
@@ -100,6 +177,8 @@ async def create_campaign(mcp: MetaMCP, account: str, b: CampaignCreate) -> dict
 
 
 async def create_ad_set(mcp: MetaMCP, account: str, b: AdSetCreate) -> dict:
+    if b.daily_budget is not None or b.lifetime_budget is not None:
+        await _refuse_ad_set_budget_under_campaign_budget(mcp, account, b.campaign_id)
     resp = await mcp.call("ads_create_ad_set", {
         **_common(account, CREATE_JOB),
         "campaign_id": b.campaign_id,
@@ -205,6 +284,9 @@ async def update_entity(mcp: MetaMCP, account: str, entity: EntityType, entity_i
     fields = {k: v for k, v in fields.items() if v is not None}
     if not fields:
         raise MetaError(422, "Nothing to update: send at least one field.")
+    if entity == "ad_set" and ("daily_budget" in fields or "lifetime_budget" in fields):
+        await _refuse_ad_set_budget_under_campaign_budget(
+            mcp, account, await ad_set_campaign(mcp, account, entity_id))
     return await mcp.call("ads_update_entity", {
         **_common(account, UPDATE_JOB),
         "entity_type": entity, "entity_id": entity_id,

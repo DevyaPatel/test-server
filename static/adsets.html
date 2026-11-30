@@ -49,7 +49,7 @@
         <small>Required for conversion goals.</small></label>
       <label>Daily budget (₹)
         <input name="daily_budget" data-type="number" type="number" min="0" step="any">
-        <small>Only if the campaign has no budget.</small></label>
+        <small id="create-budget-note">Only if the campaign has no budget.</small></label>
       <label>Currency multiplier<input name="currency_offset" data-type="number" type="number" min="1" value="100"></label>
       <div class="actions"><button type="submit">Create ad set</button></div>
     </form>
@@ -105,6 +105,27 @@
   const lastCampaign = store.get("campaign_id");
   if (lastCampaign) document.getElementById("create-form").elements.campaign_id.value = lastCampaign;
   wireEntityPage({ path: "adsets", label: "ad set", storeAs: "ad_set_id" });
+
+  // A campaign with its own budget shares it across its ad sets: Meta refuses an ad set budget
+  // there, so the field is turned off once we know the campaign holds the budget.
+  const budgetOwner = {};
+  async function lockBudget(campaignId, input, note, freeText) {
+    input.disabled = false;
+    note.textContent = freeText;
+    if (!/^\d{5,25}$/.test(campaignId)) return;
+    try {
+      budgetOwner[campaignId] ??= (await api("GET", `campaigns/${campaignId}/budget`)).budget;
+    } catch { return; }  // can't tell: leave it to the server, which checks too
+    if (!budgetOwner[campaignId]) return;
+    input.value = "";
+    input.disabled = true;
+    note.textContent = `This campaign has its own ${budgetOwner[campaignId]} budget, so its ad sets share it.`;
+  }
+  const create = document.getElementById("create-form").elements;
+  const checkCreate = () => lockBudget(create.campaign_id.value.trim(), create.daily_budget,
+    document.getElementById("create-budget-note"), "Only if the campaign has no budget.");
+  create.campaign_id.addEventListener("change", checkCreate);
+  checkCreate();
 </script>
 </body>
 </html>

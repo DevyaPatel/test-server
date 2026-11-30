@@ -45,6 +45,12 @@ instead. `.env` is git-ignored; `GET /api/config` reports whether a token is set
 | GET | `/api/accounts/{account}/ads/{id}/preview?ad_format=` | Ad preview, Meta's reply as is (`preview_html` iframe, `preview_url`). `ad_format`: `MOBILE_FEED_STANDARD` (default), `INSTAGRAM_STANDARD`, `INSTAGRAM_STORY`, `INSTAGRAM_REELS`, `FACEBOOK_STORY_MOBILE`, `FACEBOOK_REELS_MOBILE` |
 | GET | `/api/accounts/{account}/ads/{id}/creative` | The ad's creative: `object_story_spec`, `asset_feed_spec`, `image_url`, `thumbnail_url`, `body`, `title`, `call_to_action_type`, `link_url`, `video_id`, plus `video_source_url` for video ads when Meta provides it |
 | POST | `/api/accounts/{account}/{type}/{id}/toggle` | Turn on/off; body `{"on": true}` (ACTIVE, can spend) or `{"on": false}` (paused right away) |
+| GET | `/api/accounts/{account}/campaigns/{id}/budget` | `{"budget": "daily" \| "lifetime" \| null}`: whether the campaign holds the budget (its unpublished draft counts) |
+
+**One budget level.** An ad set can't have its own budget under a campaign that has one (Meta
+refuses it, and the create job can hang rather than fail). Creating or updating an ad set with a
+budget under such a campaign returns 422 before anything is sent, and the Ad sets page greys out
+its budget field once it knows the campaign holds the budget.
 
 The test pages' **List** section shows results as a table with an on/off switch per row,
 plus checkboxes and "Turn on / off selected" for several at once.
