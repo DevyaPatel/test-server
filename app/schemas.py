@@ -1,9 +1,9 @@
 """Request bodies. Money fields are in normal currency units (e.g. rupees);
 the service multiplies by `currency_offset` (100 for INR/USD) for Meta."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Objective = Literal["OUTCOME_SALES", "OUTCOME_TRAFFIC", "OUTCOME_AWARENESS",
                     "OUTCOME_ENGAGEMENT", "OUTCOME_LEADS", "OUTCOME_APP_PROMOTION"]
@@ -40,8 +40,20 @@ class CampaignUpdate(Money):
 # ------------------------------------------------------------------ ad sets
 class Targeting(BaseModel):
     countries: list[str] = ["IN"]
-    age_min: int = Field(18, ge=13, le=65)
-    age_range: tuple[int, int] | None = Field(None, description="Advantage+ audience suggestion, e.g. [18, 44]")
+    # Never under-18s, though Meta allows 13 in most countries.
+    age_min: int = Field(18, ge=18, le=65)
+    age_range: tuple[Annotated[int, Field(ge=18, le=65)], Annotated[int, Field(ge=18, le=65)]] | None = Field(
+        None, description="Advantage+ audience suggestion, e.g. [18, 44]")
+
+    @model_validator(mode="after")
+    def _range_fits(self):
+        if self.age_range:
+            low, high = self.age_range
+            if low > high:
+                raise ValueError("age_range: the top age must be at least the bottom age")
+            if low < self.age_min:
+                raise ValueError("age_range can't start below age_min")
+        return self
 
 
 class AdSetCreate(Money):
